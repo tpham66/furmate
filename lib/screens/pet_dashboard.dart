@@ -4,6 +4,7 @@ import '../data/pet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/general/image.dart';
+import 'expense_tracker.dart';
 
 class PetDashboard extends StatefulWidget {
   final Pet pet;
@@ -20,9 +21,6 @@ class PetDashboard extends StatefulWidget {
 class PetDashboardState extends State<PetDashboard> {
   @override
   Widget build(BuildContext context) {
-    final imageUrl = widget.pet.imagePath.trim();
-    final hasImage = Uri.tryParse(imageUrl)?.hasAbsolutePath == true &&
-    imageUrl.startsWith('https://');
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -77,9 +75,7 @@ class PetDashboardState extends State<PetDashboard> {
             FeedingTracker(pet: widget.pet),
 
             // Expenses
-            const Center(
-              child: Text('Pet Expenses'),
-            ),
+            ExpenseTracker(pet: widget.pet),
 
             // Health
             const Center(
