@@ -1,26 +1,14 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+// ignore_for_file: avoid_types_as_parameter_names
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
 import '../data/pet.dart';
 import '../services/expense_service.dart';
-
-const expenseCategories = [
-  'Food',
-  'Toys',
-  'Vet',
-  'Grooming',
-  'Other',
-];
-
-const expenseColors = [
-  Color(0xFF50A58C),
-  Color(0xFFE5AF62),
-  Color(0xFF6687D9),
-  Color(0xFFBD83BD),
-  Color(0xFF93A0AC),
-];
+import '../widgets/expense_chart.dart';
+import '../widgets/expense_history.dart';
+import '../widgets/add_expense_dialog.dart';
+import '../widgets/budget_dialog.dart';
 
 class ExpenseTracker extends StatefulWidget {
   final Pet pet;
@@ -32,310 +20,6 @@ class ExpenseTracker extends StatefulWidget {
 
   @override
   State<ExpenseTracker> createState() => _ExpenseTrackerState();
-}
-
-
-class _AddExpenseDialog extends StatefulWidget {
-  final ExpenseService service;
-  final String petId;
-  final DateTime month;
-
-  const _AddExpenseDialog({
-    required this.service,
-    required this.petId,
-    required this.month,
-  });
-
-  @override
-  State<_AddExpenseDialog> createState() =>
-      _AddExpenseDialogState();
-}
-
-class _AddExpenseDialogState extends State<_AddExpenseDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _amountController = TextEditingController();
-
-  String _category = 'Food';
-  bool _saving = false;
-  late DateTime _date;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final now = DateTime.now();
-    _date = now.year == widget.month.year &&
-            now.month == widget.month.month
-        ? now
-        : DateTime(widget.month.year, widget.month.month, 1);
-  }
-
-  Future<void> _selectDate() async {
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
-    );
-
-    if (date != null) {
-      setState(() => _date = date);
-    }
-  }
-
-  Future<void> _save() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
-    }
-
-    setState(() => _saving = true);
-
-    try {
-      await widget.service.addExpense(
-        petId: widget.petId,
-        title: _titleController.text.trim(),
-        category: _category,
-        amount: double.parse(_amountController.text.trim()),
-        date: _date,
-      );
-
-      if (!mounted) return;
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to add expense: $e')),
-      );
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Add Expense'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Expense Name',
-                  hintText: 'e.g. Royal Canin',
-                ),
-                validator: (value) =>
-                    value == null || value.trim().isEmpty
-                        ? 'Enter an expense name'
-                        : null,
-              ),
-              const SizedBox(height: 12),
-
-              TextFormField(
-                controller: _amountController,
-                keyboardType:
-                    const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Amount',
-                  prefixText: '\$',
-                ),
-                validator: (value) {
-                  final amount = double.tryParse(
-                    value?.trim() ?? '',
-                  );
-
-                  if (amount == null ||
-                      !amount.isFinite ||
-                      amount <= 0) {
-                    return 'Enter a valid amount';
-                  }
-
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                ),
-                items: expenseCategories.map((category) {
-                  return DropdownMenuItem(
-                    value: category,
-                    child: Text(category),
-                  );
-                }).toList(),
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() => _category = value);
-                  }
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today),
-                title: Text(
-                  DateFormat('MMM d, yyyy').format(_date),
-                ),
-                trailing: const Icon(Icons.edit_calendar),
-                onTap: _selectDate,
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _saving
-              ? null
-              : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _saving ? null : _save,
-          child: _saving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                  ),
-                )
-              : const Text('Save'),
-        ),
-      ],
-    );
-  }
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    _amountController.dispose();
-    super.dispose();
-  }
-}
-
-
-class _BudgetDialog extends StatefulWidget {
-  final Map<String, double> budgets;
-
-  const _BudgetDialog({
-    required this.budgets,
-  });
-
-  @override
-  State<_BudgetDialog> createState() => _BudgetDialogState();
-}
-
-class _BudgetDialogState extends State<_BudgetDialog> {
-  final _formKey = GlobalKey<FormState>();
-
-  late final Map<String, TextEditingController> _controllers;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _controllers = {
-      for (final category in expenseCategories)
-        category: TextEditingController(
-          text: widget.budgets[category]!
-              .toStringAsFixed(2),
-        ),
-    };
-  }
-
-  void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
-    }
-
-    final values = {
-      for (final category in expenseCategories)
-        category: double.parse(
-          _controllers[category]!.text.trim(),
-        ),
-    };
-
-    Navigator.pop(context, values);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Monthly Budgets'),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final category in expenseCategories)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TextFormField(
-                    controller: _controllers[category],
-                    keyboardType:
-                        const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: '$category Budget',
-                      prefixText: '\$',
-                    ),
-                    validator: (value) {
-                      final amount = double.tryParse(
-                        value?.trim() ?? '',
-                      );
-
-                      if (amount == null ||
-                          !amount.isFinite ||
-                          amount < 0) {
-                        return 'Enter a valid budget';
-                      }
-
-                      return null;
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _save,
-          child: const Text('Save Budgets'),
-        ),
-      ],
-    );
-  }
-
-  @override
-  void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
 }
 
 class _ExpenseTrackerState extends State<ExpenseTracker> {
@@ -351,6 +35,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
     symbol: '\$',
   );
 
+  // Month navigation
   void _changeMonth(int offset) {
     setState(() {
       _month = DateTime(
@@ -360,10 +45,11 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
     });
   }
 
+  // Add an expense
   Future<void> _addExpense() async {
     await showDialog<void>(
       context: context,
-      builder: (context) => _AddExpenseDialog(
+      builder: (context) => AddExpenseDialog(
         service: _service,
         petId: widget.pet.id,
         month: _month,
@@ -371,12 +57,13 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
     );
   }
 
+  // Edit monthly budgets
   Future<void> _editBudgets(
     Map<String, double> budgets,
   ) async {
     final values = await showDialog<Map<String, double>>(
       context: context,
-      builder: (context) => _BudgetDialog(
+      builder: (context) => BudgetDialog(
         budgets: budgets,
       ),
     );
@@ -396,11 +83,14 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to save budgets: $e')),
+        SnackBar(
+          content: Text('Unable to save budgets: $e'),
+        ),
       );
     }
   }
 
+  // Delete an expense
   Future<void> _deleteExpense(String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -430,7 +120,9 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Unable to delete expense: $e')),
+        SnackBar(
+          content: Text('Unable to delete expense: $e'),
+        ),
       );
     }
   }
@@ -441,8 +133,11 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
       stream: _service.getExpenses(widget.pet.id),
       builder: (context, expenseSnapshot) {
         if (expenseSnapshot.hasError) {
-          return const Center(
-            child: Text('Failed to load expenses'),
+          return Center(
+            child: Text(
+              'Failed to load expenses:\n${expenseSnapshot.error}',
+              textAlign: TextAlign.center,
+            ),
           );
         }
 
@@ -452,6 +147,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
           );
         }
 
+        // Filter expenses for selected month
         final monthExpenses = expenseSnapshot.data!.docs.where(
           (doc) {
             final date = doc.data()['date'];
@@ -465,6 +161,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
           },
         ).toList();
 
+        // Calculate spending totals by category
         final spent = {
           for (final category in expenseCategories)
             category: 0.0,
@@ -474,7 +171,8 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
           final data = doc.data();
 
           final category = data['category'];
-          final amount = (data['amount'] as num?)?.toDouble();
+          final amount =
+              (data['amount'] as num?)?.toDouble();
 
           if (category is String &&
               spent.containsKey(category) &&
@@ -485,12 +183,20 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
           }
         }
 
-        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: _service.getBudgets(widget.pet.id, _month),
+        // Listen to budgets for selected month
+        return StreamBuilder<
+            DocumentSnapshot<Map<String, dynamic>>>(
+          stream: _service.getBudgets(
+            widget.pet.id,
+            _month,
+          ),
           builder: (context, budgetSnapshot) {
             if (budgetSnapshot.hasError) {
-              return const Center(
-                child: Text('Failed to load budgets'),
+              return Center(
+                child: Text(
+                  'Failed to load budgets:\n${budgetSnapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
               );
             }
 
@@ -502,6 +208,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
 
             final data = budgetSnapshot.data!.data() ?? {};
 
+            // Calculate budget by category
             final budgets = {
               for (final category in expenseCategories)
                 category:
@@ -525,27 +232,33 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
     List<QueryDocumentSnapshot<Map<String, dynamic>>>
         expenses,
   ) {
-    final totalSpent =
-        spent.values.fold<double>(0, (sum, value) => sum + value);
+    final totalSpent = spent.values.fold<double>(
+      0,
+      (sum, value) => sum + value,
+    );
 
-    final totalBudget =
-        budgets.values.fold<double>(0, (sum, value) => sum + value);
+    final totalBudget = budgets.values.fold<double>(
+      0,
+      (sum, value) => sum + value,
+    );
 
-    final maxValue = [
-      ...spent.values,
-      ...budgets.values,
-      1.0,
-    ].reduce((a, b) => a > b ? a : b) * 1.2;
+    final remainingBudget = totalBudget - totalSpent;
 
-    expenses.sort((a, b) {
-      final da = (a.data()['date'] as Timestamp).toDate();
-      final db = (b.data()['date'] as Timestamp).toDate();
-      return db.compareTo(da);
-    });
+    // Sort history by most recent date
+    final sortedExpenses = [...expenses]
+      ..sort((a, b) {
+        final da =
+            (a.data()['date'] as Timestamp).toDate();
+        final db =
+            (b.data()['date'] as Timestamp).toDate();
+
+        return db.compareTo(da);
+      });
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // Month selector
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -566,6 +279,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
 
         const SizedBox(height: 16),
 
+        // Summary cards
         Row(
           children: [
             Expanded(
@@ -588,155 +302,20 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
 
         _summaryCard(
           'Remaining Budget',
-          _money.format(totalBudget - totalSpent),
+          _money.format(remainingBudget),
         ),
 
         const SizedBox(height: 24),
 
-        Text(
-          'Spending Breakdown',
-          style: Theme.of(context).textTheme.titleLarge,
+        // Pie chart and grouped bar chart
+        ExpenseCharts(
+          spent: spent,
+          budgets: budgets,
         ),
 
         const SizedBox(height: 16),
 
-        if (totalSpent == 0)
-          const SizedBox(
-            height: 180,
-            child: Center(
-              child: Text('No expenses this month'),
-            ),
-          )
-        else
-          SizedBox(
-            height: 240,
-            child: PieChart(
-              PieChartData(
-                centerSpaceRadius: 45,
-                sectionsSpace: 3,
-                sections: [
-                  for (int i = 0;
-                      i < expenseCategories.length;
-                      i++)
-                    if (spent[expenseCategories[i]]! > 0)
-                      PieChartSectionData(
-                        value: spent[expenseCategories[i]]!,
-                        color: expenseColors[i],
-                        radius: 65,
-                        title:
-                            '${(spent[expenseCategories[i]]! / totalSpent * 100).toStringAsFixed(0)}%',
-                        titleStyle: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          ),
-
-        const SizedBox(height: 12),
-
-        for (int i = 0; i < expenseCategories.length; i++)
-          ListTile(
-            dense: true,
-            leading: CircleAvatar(
-              radius: 8,
-              backgroundColor: expenseColors[i],
-            ),
-            title: Text(expenseCategories[i]),
-            trailing: Text(
-              _money.format(spent[expenseCategories[i]]),
-            ),
-          ),
-
-        const SizedBox(height: 24),
-
-        Text(
-          'Spent vs Budget',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-
-        const SizedBox(height: 12),
-
-        const Row(
-          children: [
-            Icon(Icons.square, color: Color(0xFF6687D9)),
-            Text(' Spent    '),
-            Icon(Icons.square, color: Color(0xFFBFC7D4)),
-            Text(' Budget'),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        SizedBox(
-          height: 270,
-          child: BarChart(
-            BarChartData(
-              maxY: maxValue,
-              alignment: BarChartAlignment.spaceAround,
-              gridData: const FlGridData(show: false),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 40,
-                    getTitlesWidget: (value, meta) {
-                      final index = value.toInt();
-
-                      if (index < 0 ||
-                          index >= expenseCategories.length ||
-                          value != index.toDouble()) {
-                        return const SizedBox.shrink();
-                      }
-
-                      return SideTitleWidget(
-                        meta: meta,
-                        child: Text(
-                          expenseCategories[index],
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              barGroups: [
-                for (int i = 0;
-                    i < expenseCategories.length;
-                    i++)
-                  BarChartGroupData(
-                    x: i,
-                    barsSpace: 3,
-                    barRods: [
-                      BarChartRodData(
-                        toY: spent[expenseCategories[i]]!,
-                        color: const Color(0xFF6687D9),
-                        width: 12,
-                      ),
-                      BarChartRodData(
-                        toY: budgets[expenseCategories[i]]!,
-                        color: const Color(0xFFBFC7D4),
-                        width: 12,
-                      ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
+        // Budget button
         OutlinedButton.icon(
           onPressed: () => _editBudgets(budgets),
           icon: const Icon(Icons.edit),
@@ -745,6 +324,7 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
 
         const SizedBox(height: 12),
 
+        // Add expense button
         FilledButton.icon(
           onPressed: _addExpense,
           icon: const Icon(Icons.add),
@@ -753,66 +333,16 @@ class _ExpenseTrackerState extends State<ExpenseTracker> {
 
         const SizedBox(height: 24),
 
-        Text(
-          'Expense History',
-          style: Theme.of(context).textTheme.titleLarge,
+        // Expense history
+        ExpenseHistory(
+          expenses: sortedExpenses,
+          onDelete: _deleteExpense,
         ),
-
-        const SizedBox(height: 8),
-
-        if (expenses.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(
-              child: Text('No expenses recorded'),
-            ),
-          ),
-
-        for (final doc in expenses)
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: expenseColors[
-                    expenseCategories.indexOf(
-                      doc.data()['category'],
-                    ) < 0
-                        ? 4
-                        : expenseCategories.indexOf(
-                            doc.data()['category'],
-                          )
-                  ],
-                child: const Icon(
-                  Icons.receipt,
-                  color: Colors.white,
-                ),
-              ),
-              title: Text(doc.data()['title'] ?? 'Expense'),
-              subtitle: Text(
-                '${doc.data()['category']} • '
-                '${DateFormat('MMM d, yyyy').format(
-                  (doc.data()['date'] as Timestamp).toDate(),
-                )}',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _money.format(
-                      (doc.data()['amount'] as num).toDouble(),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _deleteExpense(doc.id),
-                  ),
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
 
+  // Summary card
   Widget _summaryCard(String label, String value) {
     return Card(
       child: Padding(

@@ -69,21 +69,24 @@ class PetDashboardState extends State<PetDashboard> {
             ],
           ),
         ),
-        body: TabBarView(
-          children: [
-            // Feeding
-            FeedingTracker(pet: widget.pet),
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: TabBarView(
+            children: [
+              // Feeding
+              FeedingTracker(pet: widget.pet),
 
-            // Expenses
-            ExpenseTracker(pet: widget.pet),
+              // Expenses
+              ExpenseTracker(pet: widget.pet),
 
-            // Health
-            const Center(
-              child: Text('Health Records'),
-            ),
-          ],
+              // Health
+              const Center(
+                child: Text('Health Records'),
+              ),
+            ],
+          ),
         ),
-      ),
+      )
     );
   }
 }
