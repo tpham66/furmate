@@ -361,6 +361,15 @@ class HomeState extends State<Home> {
                     );
                   }
 
+                  if (upcomingEvents.isEmpty && index == 1) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16.0),
+                        child: Text('No upcoming events.'),
+                      ),
+                    );
+                  }
+
                   if (index <= upcomingEvents.length) {
                     final event = upcomingEvents[index - 1];
                     return EventCard(
@@ -382,6 +391,15 @@ class HomeState extends State<Home> {
                           ),
                         ),
                       ],
+                    );
+                  }
+
+                  if (pastEvents.isEmpty && index == upcomingEvents.length + 2) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(16.0),
+                        child: Text('No past events.'),
+                      ),
                     );
                   }
 
