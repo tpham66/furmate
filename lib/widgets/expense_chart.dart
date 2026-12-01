@@ -102,6 +102,7 @@ class ExpenseCharts extends StatelessWidget {
     );
   }
 
+  
   Widget _buildCategoryLegend() {
     final money = NumberFormat.currency(
       locale: 'en_US',
@@ -111,15 +112,27 @@ class ExpenseCharts extends StatelessWidget {
     return Column(
       children: [
         for (int i = 0; i < expenseCategories.length; i++)
-          ListTile(
-            dense: true,
-            leading: CircleAvatar(
-              radius: 8,
-              backgroundColor: expenseColors[i],
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: 8,
+              horizontal: 16,
             ),
-            title: Text(expenseCategories[i]),
-            trailing: Text(
-              money.format(spent[expenseCategories[i]] ?? 0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 8,
+                  backgroundColor: expenseColors[i],
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(expenseCategories[i]),
+                ),
+                Text(
+                  money.format(
+                    spent[expenseCategories[i]] ?? 0.0,
+                  ),
+                ),
+              ],
             ),
           ),
       ],
