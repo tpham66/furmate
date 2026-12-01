@@ -379,7 +379,7 @@ class HomeState extends State<Home> {
                     );
                   }
                   
-                  if (index == upcomingEvents.length + 1) {
+                  if (index == upcomingEvents.length + 1 + (upcomingEvents.isEmpty ? 1 : 0)) {
                     return const Column(
                       children: [
                         SizedBox(height: 20),
