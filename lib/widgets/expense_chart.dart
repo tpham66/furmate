@@ -85,11 +85,11 @@ class ExpenseCharts extends StatelessWidget {
             for (int i = 0; i < expenseCategories.length; i++)
               if ((spent[expenseCategories[i]] ?? 0) > 0)
                 PieChartSectionData(
-                  value: spent[expenseCategories[i]]!,
+                  value: spent[expenseCategories[i]] ?? 0.0,
                   color: expenseColors[i],
                   radius: 65,
                   title:
-                      '${(spent[expenseCategories[i]]! / totalSpent * 100).toStringAsFixed(0)}%',
+                      '${(spent[expenseCategories[i]] ?? 0.0 / totalSpent * 100).toStringAsFixed(0)}%',
                   titleStyle: const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
