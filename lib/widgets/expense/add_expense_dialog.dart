@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import '../services/expense_service.dart';
+import '../../services/expense_service.dart';
 import 'expense_chart.dart';
 
 class AddExpenseDialog extends StatefulWidget {

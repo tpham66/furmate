@@ -1,14 +1,12 @@
-// ignore_for_file: avoid_types_as_parameter_names
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../data/pet.dart';
 import '../services/expense_service.dart';
-import '../widgets/expense_chart.dart';
-import '../widgets/expense_history.dart';
-import '../widgets/add_expense_dialog.dart';
-import '../widgets/budget_dialog.dart';
+import '../widgets/expense/expense_chart.dart';
+import '../widgets/expense/expense_history.dart';
+import '../widgets/expense/add_expense_dialog.dart';
+import '../widgets/expense/budget_dialog.dart';
 
 class ExpenseTracker extends StatefulWidget {
   final Pet pet;
