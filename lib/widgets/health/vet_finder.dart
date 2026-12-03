@@ -1,6 +1,6 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../services/vet_finder_service.dart'; // Adjust path if needed.
 
 class VetFinder extends StatefulWidget {
   const VetFinder({super.key});
@@ -13,17 +13,23 @@ class _VetFinderState extends State<VetFinder> {
   final TextEditingController _locationController =
       TextEditingController();
 
+  final VetService _vetService = VetService();
+
   String _selectedService = 'General Vet';
   bool _isSearching = false;
+  bool _hasSearched = false;
+  String? _error;
 
-  final Map<String, String> _services = {
-    'General Vet': 'veterinary clinic',
-    'Vaccinations': 'low cost pet vaccination clinic',
-    'Emergency': 'emergency animal hospital',
-    'Low-Cost Care': 'low cost veterinary clinic',
-    'Spay / Neuter': 'low cost spay neuter clinic',
-    'Dental Care': 'veterinary dental clinic',
-  };
+  List<Veterinarian> _vets = [];
+
+  final List<String> _services = [
+    'General Vet',
+    'Vaccinations',
+    'Emergency',
+    'Low-Cost Care',
+    'Spay / Neuter',
+    'Dental Care',
+  ];
 
   @override
   void dispose() {
@@ -34,7 +40,7 @@ class _VetFinderState extends State<VetFinder> {
   Future<void> _findVets() async {
     final location = _locationController.text.trim();
 
-    if (location.isEmpty) {
+    if (location.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please enter a city or ZIP code'),
@@ -43,35 +49,27 @@ class _VetFinderState extends State<VetFinder> {
       return;
     }
 
-    setState(() => _isSearching = true);
+    setState(() {
+      _isSearching = true;
+      _hasSearched = true;
+      _error = null;
+      _vets = [];
+    });
 
     try {
-      final query =
-          '${_services[_selectedService]} near $location';
+      final results = await _vetService.searchVets(location);
 
-      final uri = Uri.https(
-        'www.google.com',
-        '/maps/search/',
-        {
-          'api': '1',
-          'query': query,
-        },
-      );
+      if (!mounted) return;
 
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-
-      if (!opened) {
-        throw Exception('Unable to open Google Maps');
-      }
+      setState(() {
+        _vets = results;
+      });
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Search failed: $e')),
-      );
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
     } finally {
       if (mounted) {
         setState(() => _isSearching = false);
@@ -79,19 +77,122 @@ class _VetFinderState extends State<VetFinder> {
     }
   }
 
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.tryParse(url);
+
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!opened) {
+        throw Exception('Unable to open link');
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Unable to open link: $e')),
+      );
+    }
+  }
+
+  Widget _buildVetCard(Veterinarian vet) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.local_hospital_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    vet.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.location_on_outlined,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(vet.address)),
+              ],
+            ),
+
+            if (vet.phone != null && vet.phone!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(Icons.phone_outlined, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(vet.phone!)),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: 12),
+
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: vet.mapsUrl.isEmpty
+                      ? null
+                      : () => _openUrl(vet.mapsUrl),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('View Map'),
+                ),
+
+                if (vet.website != null &&
+                    vet.website!.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _openUrl(vet.website!),
+                    icon: const Icon(Icons.language),
+                    label: const Text('Website'),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Center(
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         children: [
           Text(
             'Find Veterinary Care',
-            style: Theme.of(context)
-                .textTheme
-                .headlineSmall,
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
+
           const SizedBox(height: 8),
+
           const Text(
             'Discover veterinary clinics and affordable '
             'care options near you.',
@@ -102,7 +203,9 @@ class _VetFinderState extends State<VetFinder> {
           TextField(
             controller: _locationController,
             textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _findVets(),
+            onSubmitted: (_) {
+              if (!_isSearching) _findVets();
+            },
             decoration: const InputDecoration(
               labelText: 'City or ZIP code',
               hintText: 'e.g. Chicago, IL',
@@ -115,9 +218,7 @@ class _VetFinderState extends State<VetFinder> {
 
           Text(
             'Select a service',
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
 
           const SizedBox(height: 12),
@@ -126,7 +227,7 @@ class _VetFinderState extends State<VetFinder> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final service in _services.keys)
+              for (final service in _services)
                 ChoiceChip(
                   label: Text(service),
                   selected: _selectedService == service,
@@ -139,26 +240,77 @@ class _VetFinderState extends State<VetFinder> {
             ],
           ),
 
+          const SizedBox(height: 8),
+
+          if (_selectedService != 'General Vet')
+            const Text(
+              'Specialty filtering is not available yet. '
+              'Results will show general veterinary clinics.',
+              style: TextStyle(fontSize: 12),
+            ),
+
           const SizedBox(height: 24),
 
           FilledButton.icon(
-            onPressed:
-                _isSearching ? null : _findVets,
+            onPressed: _isSearching ? null : _findVets,
             icon: const Icon(Icons.search),
             label: Text(
-              _isSearching
-                  ? 'Searching...'
-                  : 'Find Vets',
+              _isSearching ? 'Searching...' : 'Find Vets',
             ),
           ),
 
           const SizedBox(height: 24),
 
           const Text(
-            'Tip: Contact the clinic to confirm '
+            '✨Tip: Contact the clinic to confirm '
             'appointment availability, service prices, '
             'and financial assistance options.',
+            style: TextStyle(fontSize: 12),
           ),
+
+          const SizedBox(height: 24),
+
+          if (_isSearching)
+            const Center(
+              child: CircularProgressIndicator(),
+            ),
+
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ),
+
+          if (!_isSearching &&
+              _error == null &&
+              _hasSearched &&
+              _vets.isEmpty)
+            const Text(
+              'No veterinary clinics found in this area.',
+            ),
+
+          if (_vets.isNotEmpty) ...[
+            Text(
+              '${_vets.length} Veterinary Clinics Found',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+
+            const SizedBox(height: 16),
+
+            for (final vet in _vets)
+              _buildVetCard(vet),
+
+            const Text(
+              'Location data: Geoapify / '
+              'OpenStreetMap contributors',
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
         ],
       ),
     );

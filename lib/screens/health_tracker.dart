@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-
+import 'package:material_ui/material_ui.dart';
 import '../data/pet.dart';
 import '../widgets/health/vet_finder.dart';
 
@@ -15,6 +14,12 @@ class HealthTracker extends StatefulWidget {
 class HealthTrackerState extends State<HealthTracker> {
   @override
   Widget build(BuildContext context) {
-    return const VetFinder();
+    return Column(
+      children: [
+        Expanded(child: VetFinder(),),
+        Divider(),
+  
+      ],
+    );
   }
 }
