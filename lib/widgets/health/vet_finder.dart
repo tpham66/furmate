@@ -15,7 +15,8 @@ class _VetFinderState extends State<VetFinder> {
 
   final VetService _vetService = VetService();
 
-  String _selectedService = 'General Vet';
+  final Set<String> selectedServices = <String>{};
+
   bool _isSearching = false;
   bool _hasSearched = false;
   String? _error;
@@ -57,7 +58,7 @@ class _VetFinderState extends State<VetFinder> {
     });
 
     try {
-      final results = await _vetService.searchVets(location);
+      final results = await _vetService.searchVets(location, services: selectedServices);
 
       if (!mounted) return;
 
@@ -228,12 +229,17 @@ class _VetFinderState extends State<VetFinder> {
             runSpacing: 8,
             children: [
               for (final service in _services)
-                ChoiceChip(
+                FilterChip(
                   label: Text(service),
-                  selected: _selectedService == service,
-                  onSelected: (_) {
+                  selected: selectedServices.contains(service),
+                  showCheckmark: true,
+                  onSelected: (isSelected) {
                     setState(() {
-                      _selectedService = service;
+                      if (isSelected) {
+                        selectedServices.add(service);
+                      } else {
+                        selectedServices.remove(service);
+                      }
                     });
                   },
                 ),
@@ -242,7 +248,7 @@ class _VetFinderState extends State<VetFinder> {
 
           const SizedBox(height: 8),
 
-          if (_selectedService != 'General Vet')
+          if (selectedServices.isNotEmpty && !selectedServices.contains('General Vet'))
             const Text(
               'Specialty filtering is not available yet. '
               'Results will show general veterinary clinics.',

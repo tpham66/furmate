@@ -1,6 +1,4 @@
-
 import 'dart:convert';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
@@ -40,10 +38,9 @@ class Veterinarian {
 }
 
 class VetService {
-  static const String baseUrl =
-      'https://furmate-nutrition-api.furmate.workers.dev';
+  static const String baseUrl = 'https://furmate-nutrition-api.furmate.workers.dev';
 
-  Future<List<Veterinarian>> searchVets(String location) async {
+  Future<List<Veterinarian>> searchVets(String location, {Set<String> services = const <String>{}}) async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -59,6 +56,7 @@ class VetService {
     final uri = Uri.parse('$baseUrl/api/vets/search').replace(
       queryParameters: {
         'location': location.trim(),
+        if (services.isNotEmpty) 'services': services.join(','),
       },
     );
 
