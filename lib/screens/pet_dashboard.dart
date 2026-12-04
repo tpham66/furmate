@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/general/image.dart';
 import 'expense_tracker.dart';
+import 'health_tracker.dart';
 
 class PetDashboard extends StatefulWidget {
   final Pet pet;
@@ -80,9 +81,7 @@ class PetDashboardState extends State<PetDashboard> {
               ExpenseTracker(pet: widget.pet),
 
               // Health
-              const Center(
-                child: Text('Health Records'),
-              ),
+              HealthTracker(pet: widget.pet),
             ],
           ),
         ),
