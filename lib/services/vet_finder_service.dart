@@ -11,6 +11,9 @@ class Veterinarian {
   final String mapsUrl;
   final String? website;
   final String? phone;
+  final List<String> services;
+  final bool servicesVerified;
+  final String specialtyMatch;
 
   const Veterinarian({
     required this.id,
@@ -21,6 +24,9 @@ class Veterinarian {
     required this.mapsUrl,
     this.website,
     this.phone,
+    required this.services,
+    required this.servicesVerified,
+    this.specialtyMatch = 'unverified',
   });
 
   factory Veterinarian.fromJson(Map<String, dynamic> json) {
@@ -33,6 +39,9 @@ class Veterinarian {
       mapsUrl: json['mapsUrl'] ?? '',
       website: json['website'],
       phone: json['phone'],
+      services: List<String>.from(json['services'] ?? []),
+      servicesVerified: json['servicesVerified'] ?? false,
+      specialtyMatch: json['specialtyMatch'] as String? ?? 'unverified',
     );
   }
 }

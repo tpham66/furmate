@@ -16,6 +16,7 @@ class _VetFinderState extends State<VetFinder> {
   final VetService _vetService = VetService();
 
   final Set<String> selectedServices = <String>{};
+  Set<String> _appliedFilters = <String>{};
 
   bool _isSearching = false;
   bool _hasSearched = false;
@@ -24,7 +25,6 @@ class _VetFinderState extends State<VetFinder> {
   List<Veterinarian> _vets = [];
 
   final List<String> _services = [
-    'General Vet',
     'Vaccinations',
     'Emergency',
     'Low-Cost Care',
@@ -58,12 +58,14 @@ class _VetFinderState extends State<VetFinder> {
     });
 
     try {
-      final results = await _vetService.searchVets(location, services: selectedServices);
+      final servicesSnapshot = Set<String>.from(selectedServices);
+      final results = await _vetService.searchVets(location, services: servicesSnapshot);
 
       if (!mounted) return;
 
       setState(() {
         _vets = results;
+        _appliedFilters = servicesSnapshot;
       });
     } catch (e) {
       if (!mounted) return;
@@ -105,6 +107,7 @@ class _VetFinderState extends State<VetFinder> {
   }
 
   Widget _buildVetCard(Veterinarian vet) {
+    final requested = _appliedFilters.toList();
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -150,6 +153,37 @@ class _VetFinderState extends State<VetFinder> {
                   Expanded(child: Text(vet.phone!)),
                 ],
               ),
+            ],
+
+            if (requested.isNotEmpty) ...[
+              const SizedBox(height: 12),
+
+              for (final service in requested)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        vet.services.contains(service)
+                            ? Icons.check_circle_outline
+                            : Icons.help_outline,
+                        size: 18,
+                        color: vet.services.contains(service)
+                            ? Colors.green
+                            : Colors.orange,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          vet.services.contains(service)
+                              ? '$service — Website-listed'
+                              : '$service — Not confirmed',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
 
             const SizedBox(height: 12),
@@ -218,8 +252,16 @@ class _VetFinderState extends State<VetFinder> {
           const SizedBox(height: 24),
 
           Text(
-            'Select a service',
+            'Select services (optional)',
             style: Theme.of(context).textTheme.titleMedium,
+          ),
+
+          const SizedBox(height: 6),
+
+          const Text(
+            'Leave unselected to find all nearby veterinary clinics. '
+            'Click Find Vets after changing filters.',
+            style: TextStyle(fontSize: 12),
           ),
 
           const SizedBox(height: 12),
@@ -248,10 +290,11 @@ class _VetFinderState extends State<VetFinder> {
 
           const SizedBox(height: 8),
 
-          if (selectedServices.isNotEmpty && !selectedServices.contains('General Vet'))
+          if (selectedServices.isNotEmpty)
             const Text(
-              'Specialty filtering is not available yet. '
-              'Results will show general veterinary clinics.',
+              'Clinics with documented services appear first. '
+              'Other clinics may offer these services but have not '
+              'been confirmed yet.',
               style: TextStyle(fontSize: 12),
             ),
 
