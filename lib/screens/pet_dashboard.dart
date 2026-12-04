@@ -66,7 +66,7 @@ class PetDashboardState extends State<PetDashboard> {
             tabs: [
               Tab(text: 'Feeding', icon: Icon(Icons.restaurant)),
               Tab(text: 'Expenses', icon: Icon(Icons.wallet)),
-              Tab(text: 'Veterinary', icon: Icon(Icons.health_and_safety)),
+              Tab(text: 'Veterinary', icon: Icon(Icons.local_hospital_outlined)),
             ],
           ),
         ),
