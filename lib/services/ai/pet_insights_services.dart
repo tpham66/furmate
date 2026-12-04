@@ -48,17 +48,61 @@ class PetInsightsService {
       return !event.time.isBefore(start) &&
           !event.time.isAfter(now);
     }).toList();
-
-    // 3. Count recorded activity types.
+    
     final activityCounts = <String, int>{};
+    final dailyCounts = <String, Map<String, int>>{};
 
     for (final event in events) {
       final type = event.type.trim().toLowerCase();
 
       if (type.isEmpty) continue;
 
-      activityCounts[type] = (activityCounts[type] ?? 0) + 1;
+      // Overall activity counts
+      activityCounts[type] =
+          (activityCounts[type] ?? 0) + 1;
+
+      // Group activities by date
+      final date = [
+        event.time.year.toString().padLeft(4, '0'),
+        event.time.month.toString().padLeft(2, '0'),
+        event.time.day.toString().padLeft(2, '0'),
+      ].join('-');
+
+      final dayCounts = dailyCounts.putIfAbsent(
+        date,
+        () => <String, int>{},
+      );
+
+      dayCounts[type] =
+          (dayCounts[type] ?? 0) + 1;
     }
+
+    // Skip Gemini if there are no events.
+    if (events.isEmpty) {
+      return const PetInsightsResult(
+        activityCounts: {},
+        totalEvents: 0,
+        summary:
+            'No activity records were found during the '
+            'last 7 days. Add some events to get insights.',
+      );
+    }
+
+    // Overall statistics
+    final statistics = activityCounts.entries
+        .map((entry) => '${entry.key}: ${entry.value}')
+        .join('\n');
+
+    // Daily statistics in chronological order
+    final sortedDays = dailyCounts.keys.toList()..sort();
+
+    final dailyStatistics = sortedDays.map((day) {
+      final activities = dailyCounts[day]!.entries
+          .map((entry) => '${entry.key}: ${entry.value}')
+          .join(', ');
+
+      return '$day: $activities';
+    }).join('\n');
 
     // No need to call Gemini when there are no records
     if (events.isEmpty) {
@@ -70,37 +114,74 @@ class PetInsightsService {
             'last 7 days. Add some events to get insights.',
       );
     }
-
-    // 4. Prepare statistics for Gemini.
-    final statistics = activityCounts.entries
-        .map((entry) =>
-            '${entry.key}: ${entry.value}')
-        .join('\n');
-
+    
     final prompt = '''
-You are FurMate, a friendly pet care assistant.
+    You are FurMate Insights, a friendly and
+    trustworthy pet-care assistant.
 
-Pet name: $petName
-Reporting period: Last 7 days
-Number of event records: ${events.length}
+    Create a personalized weekly pet-care report
+    using ONLY the supplied records.
 
-Recorded activities:
-$statistics
+    PET INFORMATION
+    Name: $petName
+    Reporting period: Last 7 days
+    Total recorded events: ${events.length}
 
-Write a short weekly activity summary.
+    ACTIVITY SUMMARY
+    $statistics
 
-Requirements:
-- Use only the supplied numbers.
-- Describe the recorded activities.
-- Suggest at most two practical routine improvements.
-- Keep the response under 120 words.
-- Do not invent activities or medical conditions.
-- Do not provide veterinary diagnoses.
-- The events may be scheduled activities, not
-  confirmed completed activities.
-- Missing records do not mean an activity
-  did not happen.
-''';
+    DAILY ACTIVITY BREAKDOWN
+    $dailyStatistics
+
+    IMPORTANT CONTEXT
+    - Events may represent scheduled activities rather
+      than confirmed completed activities.
+    - Missing records do not mean that an activity
+      did not happen.
+    - Dates without records are not included.
+
+    ANALYSIS INSTRUCTIONS
+    1. Accurately summarize the recorded activities.
+    2. Use the daily breakdown to identify meaningful
+      recording patterns when supported by the data.
+    3. Explain whether records appear across multiple
+      days or are concentrated on certain dates.
+    4. Do not assume that more recorded activities
+      necessarily indicate better pet care.
+    5. Do not assume missing activity records indicate
+      neglect, poor health, or an unhealthy routine.
+    6. Do not invent medical conditions, symptoms,
+      food intake, or veterinary visits.
+    7. Provide at most two practical suggestions
+      based on the available records.
+    8. If the data is limited, explain that the
+      observations may be incomplete.
+    9. Do not give veterinary diagnoses.
+    10. Avoid unsupported breed-specific or
+        species-specific recommendations.
+
+    OUTPUT FORMAT
+
+    Weekly Overview:
+    A short summary of the recorded activities.
+    Include the relevant counts.
+
+    Routine Observations:
+    One or two useful observations supported by
+    the daily records.
+
+    Suggestions:
+    One or two practical, achievable improvements
+    to activity logging or daily routines.
+
+    STYLE
+    - Friendly, natural, and encouraging.
+    - Address the pet by name.
+    - Avoid unnecessary repetition.
+    - Avoid alarmist or judgmental language.
+    - No Markdown tables.
+    - Maximum 150 words.
+    '''.trim();
 
     // 5. Generate the AI summary.
     final model = FirebaseAI.googleAI().generativeModel(

@@ -4,8 +4,8 @@ import '../data/pet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/general/image.dart';
+import '../widgets/health/vet_finder.dart';
 import 'expense_tracker.dart';
-import 'health_tracker.dart';
 
 class PetDashboard extends StatefulWidget {
   final Pet pet;
@@ -66,7 +66,7 @@ class PetDashboardState extends State<PetDashboard> {
             tabs: [
               Tab(text: 'Feeding', icon: Icon(Icons.restaurant)),
               Tab(text: 'Expenses', icon: Icon(Icons.wallet)),
-              Tab(text: 'Health', icon: Icon(Icons.health_and_safety)),
+              Tab(text: 'Veterinary', icon: Icon(Icons.local_hospital_outlined)),
             ],
           ),
         ),
@@ -81,7 +81,7 @@ class PetDashboardState extends State<PetDashboard> {
               ExpenseTracker(pet: widget.pet),
 
               // Health
-              HealthTracker(pet: widget.pet),
+              VetFinder(pet: widget.pet),
             ],
           ),
         ),
