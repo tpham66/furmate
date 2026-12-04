@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../data/pet.dart';
 import '../../services/vet_finder_service.dart'; // Adjust path if needed.
 
 class VetFinder extends StatefulWidget {
-  const VetFinder({super.key});
+  const VetFinder({super.key, required this.pet});
+  final Pet pet;
 
   @override
   State<VetFinder> createState() => _VetFinderState();
@@ -32,6 +34,10 @@ class _VetFinderState extends State<VetFinder> {
     'Dental Care',
   ];
 
+  int _radiusMiles = 10;
+  int _appliedRadiusMiles = 10;
+  final List<int> _radiusOptions = [10, 20, 50, 100];
+
   @override
   void dispose() {
     _locationController.dispose();
@@ -59,13 +65,14 @@ class _VetFinderState extends State<VetFinder> {
 
     try {
       final servicesSnapshot = Set<String>.from(selectedServices);
-      final results = await _vetService.searchVets(location, services: servicesSnapshot);
+      final results = await _vetService.searchVets(location, services: servicesSnapshot, radiusMiles: _radiusMiles);
 
       if (!mounted) return;
 
       setState(() {
         _vets = results;
         _appliedFilters = servicesSnapshot;
+        _appliedRadiusMiles = _radiusMiles;
       });
     } catch (e) {
       if (!mounted) return;
@@ -226,7 +233,7 @@ class _VetFinderState extends State<VetFinder> {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
 
           const Text(
             'Discover veterinary clinics and affordable '
@@ -234,6 +241,54 @@ class _VetFinderState extends State<VetFinder> {
           ),
 
           const SizedBox(height: 24),
+
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Search radius: $_radiusMiles miles',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+
+              MenuAnchor(
+                builder: (context, controller, child) {
+                  return IconButton(
+                    tooltip: 'Filter by distance',
+                    icon: const Icon(Icons.filter_list),
+                    onPressed: () {
+                      if (controller.isOpen) {
+                        controller.close();
+                      } else {
+                        controller.open();
+                      }
+                    },
+                  );
+                },
+
+                menuChildren: [
+                  for (final miles in [10, 20, 50, 100])
+                    MenuItemButton(
+                      onPressed: () {
+                        setState(() {
+                          _radiusMiles = miles;
+                        });
+                      },
+
+                      trailingIcon: _radiusMiles == miles
+                          ? const Icon(
+                              Icons.check,
+                              size: 18,
+                            )
+                          : null,
+
+                      child: Text('$miles miles'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 12),
 
           TextField(
             controller: _locationController,
@@ -250,21 +305,6 @@ class _VetFinderState extends State<VetFinder> {
           ),
 
           const SizedBox(height: 24),
-
-          Text(
-            'Select services (optional)',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-
-          const SizedBox(height: 6),
-
-          const Text(
-            'Leave unselected to find all nearby veterinary clinics. '
-            'Click Find Vets after changing filters.',
-            style: TextStyle(fontSize: 12),
-          ),
-
-          const SizedBox(height: 12),
 
           Wrap(
             spacing: 8,
@@ -290,13 +330,10 @@ class _VetFinderState extends State<VetFinder> {
 
           const SizedBox(height: 8),
 
-          if (selectedServices.isNotEmpty)
-            const Text(
-              'Clinics with documented services appear first. '
-              'Other clinics may offer these services but have not '
-              'been confirmed yet.',
-              style: TextStyle(fontSize: 12),
-            ),
+          const Text(
+            'Click Find Vets after changing filters.',
+            style: TextStyle(fontSize: 12),
+          ),
 
           const SizedBox(height: 24),
 
@@ -308,7 +345,7 @@ class _VetFinderState extends State<VetFinder> {
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
 
           const Text(
             '✨Tip: Contact the clinic to confirm '
@@ -317,7 +354,7 @@ class _VetFinderState extends State<VetFinder> {
             style: TextStyle(fontSize: 12),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 48),
 
           if (_isSearching)
             const Center(
@@ -349,7 +386,16 @@ class _VetFinderState extends State<VetFinder> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
 
-            const SizedBox(height: 16),
+            if (selectedServices.isNotEmpty)
+            const SizedBox(height: 5),
+            const Text(
+              'Clinics with documented services appear first. '
+              'Other clinics may offer these services but have not '
+              'been confirmed yet.',
+              style: TextStyle(fontSize: 12),
+            ),
+
+            const SizedBox(height: 24),
 
             for (final vet in _vets)
               _buildVetCard(vet),
